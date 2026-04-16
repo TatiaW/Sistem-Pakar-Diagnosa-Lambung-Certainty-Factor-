@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Diagnosa Lambung</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --primary: #007bff;
+            --secondary: #6c757d;
+            --success: #28a745;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .app-container {
+            max-width: 700px;
+            margin: auto;
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+        .header {
+            background-color: var(--primary);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        .header h2 {
+            margin: 0;
+            font-size: 24px;
+        }
+        .header p {
+            margin: 5px 0 0 0;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        .content {
+            padding: 25px;
+        }
+        .patient-info {
+            margin-bottom: 25px;
+        }
+        .patient-info input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        .question-card {
+            background: #fdfdfd;
+            border: 1px solid #e9ecef;
+            border-left: 4px solid var(--primary);
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+        }
+        .question-card label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 15px;
+        }
+        .question-card select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ced4da;
+            border-radius: 6px;
+            font-size: 15px;
+            background-color: white;
+            cursor: pointer;
+        }
+        .btn-submit {
+            display: block;
+            width: 100%;
+            background-color: var(--success);
+            color: white;
+            border: none;
+            padding: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 30px;
+            transition: 0.3s;
+        }
+        .btn-submit:hover {
+            background-color: #218838;
+        }
+        /* Tombol Download PDF */
+        .btn-download {
+            background-color: #dc3545;
+            margin-top: 10px;
+            display: none;
+        }
+        .btn-download:hover {
+            background-color: #c82333;
+        }
+        /* Result Section */
+        #result-section {
+            display: none;
+            margin-top: 30px;
+            border-top: 2px dashed #ddd;
+            padding-top: 30px;
+        }
+        .main-diagnosis {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .main-diagnosis h3 {
+            margin: 0 0 10px 0;
+            font-size: 22px;
+        }
+        .progress-container {
+            margin-bottom: 15px;
+        }
+        .progress-bar {
+            background-color: #e9ecef;
+            border-radius: 5px;
+            overflow: hidden;
+            height: 22px;
+            margin-top: 5px;
+        }
+        .progress-fill {
+            background-color: var(--primary);
+            height: 100%;
+            color: white;
+            text-align: right;
+            padding-right: 10px;
+            font-size: 12px;
+            line-height: 22px;
+            font-weight: bold;
+            transition: width 0.5s ease-in-out;
+        }
+        .log-section {
+            background: #fff3cd;
+            border: 1px solid #ffeeba;
+            color: #856404;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 25px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            font-size: 13px;
+        }
+        /* CSS Khusus Tabel PDF */
+        .pdf-table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
+        .pdf-table th, .pdf-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        .pdf-table th { background-color: #f2f2f2; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="header">
+        <h2>Klinik Lambung Sehat</h2>
+        <p>Sistem Pakar Diagnosa Penyakit Lambung (Metode Certainty Factor)</p>
+    </div>
+
+    <div class="content">
+        <div class="patient-info">
+            <input type="text" id="namaPasien" placeholder="Masukkan Nama Pasien...">
+        </div>
+
+        <div id="form-gejala"></div>
+
+        <button class="btn-submit" onclick="prosesDiagnosa()">Lihat Hasil Diagnosa</button>
+        <button id="btnDownload" class="btn-submit btn-download" onclick="generatePDF()">Unduh Laporan PDF</button>
+
+        <div id="result-section">
+            <div class="main-diagnosis" id="main-diagnosis"></div>
+            
+            <h4>Persentase Kemungkinan Penyakit:</h4>
+            <div id="other-diagnosis"></div>
+
+            <div class="log-section" id="calculation-log"></div>
+        </div>
+    </div>
+</div>
+
+<div id="pdf-template" style="display: none; padding: 30px; background: white; color: black; width: 100%; box-sizing: border-box;">
+    <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px;">
+        <h2 style="margin: 0;">LAPORAN DIAGNOSA SISTEM PAKAR</h2>
+        <p style="margin: 5px 0;">Klinik Lambung Sehat | Tanggal: <span id="pdf-date"></span></p>
+    </div>
+    
+    <p><strong>Nama Pasien:</strong> <span id="pdf-patient-name"></span></p>
+
+    <h4>A. Daftar Gejala & Jawaban</h4>
+    <table class="pdf-table">
+        <thead>
+            <tr>
+                <th>Kode</th>
+                <th>Pertanyaan Gejala</th>
+                <th>Jawaban Pasien</th>
+            </tr>
+        </thead>
+        <tbody id="pdf-symptom-list"></tbody>
+    </table>
+
+    <h4>B. Hasil Diagnosa Akhir</h4>
+    <div id="pdf-main-result" style="background:#f9f9f9; padding:15px; border:1px solid #ccc; border-radius:5px;"></div>
+
+    <h4>C. Detail Perhitungan Matematika</h4>
+    <pre id="pdf-math-log" style="font-family:monospace; font-size:11px; background:#f4f4f4; padding:10px; border:1px solid #ddd; white-space:pre-wrap;"></pre>
+</div>
+
+<script>
+    // 1. Data 16 Gejala
+    const daftarGejala = [
+        { id: "G001", tanya: "Apakah Anda merasa mual?" },
+        { id: "G002", tanya: "Apakah Anda mengalami muntah?" },
+        { id: "G003", tanya: "Apakah Anda merasakan nyeri di area perut secara umum?" },
+        { id: "G004", tanya: "Apakah Anda merasakan nyeri spesifik pada bagian ulu hati?" },
+        { id: "G005", tanya: "Apakah perut Anda terasa penuh atau begah?" },
+        { id: "G006", tanya: "Apakah Anda mengalami penurunan berat badan akhir-akhir ini?" },
+        { id: "G007", tanya: "Apakah Anda merasa cepat kenyang saat makan meskipun baru makan sedikit?" },
+        { id: "G008", tanya: "Apakah perut Anda terasa kembung (banyak gas)?" },
+        { id: "G009", tanya: "Apakah nafsu makan Anda berkurang atau hilang?" },
+        { id: "G010", tanya: "Apakah Anda merasakan nyeri pada tulang dada?" },
+        { id: "G011", tanya: "Apakah Anda sering bersendawa?" },
+        { id: "G012", tanya: "Apakah Anda merasakan nyeri setelah makan?" },
+        { id: "G013", tanya: "Apakah perut Anda terasa panas?" },
+        { id: "G014", tanya: "Apakah Anda merasakan nyeri di dada?" },
+        { id: "G015", tanya: "Apakah Anda merasa kesulitan saat menelan makanan atau minuman?" },
+        { id: "G016", tanya: "Apakah Anda merasakan sensasi terbakar pada tenggorokan?" }
+    ];
+
+    // 2. Data Rule Penyakit & CF Pakar
+    const penyakitData = [
+        { 
+            id: "P001", nama: "Tukak Lambung", 
+            rule: { "G001": 0.6, "G002": 0.6, "G003": 0.6, "G004": 0.4, "G005": 0.4, "G006": 0.2, "G009": 0.6 } 
+        },
+        { 
+            id: "P002", nama: "Gastroparesis", 
+            rule: { "G001": 0.6, "G002": 0.6, "G004": 0.4, "G005": 0.4, "G006": 0.2, "G007": 0.2, "G009": 0.6, "G011": 0.4 } 
+        },
+        { 
+            id: "P003", nama: "Dispepsia", 
+            rule: { "G001": 0.6, "G002": 0.6, "G004": 0.4, "G005": 0.4, "G011": 0.4, "G013": 0.6 } 
+        },
+        { 
+            id: "P004", nama: "GERD", 
+            rule: { "G001": 0.6, "G003": 0.6, "G004": 0.4, "G008": 0.6, "G014": 0.2, "G015": 0.2, "G016": 0.2 } 
+        }
+    ];
+
+    // 3. Render Form Gejala
+    const formContainer = document.getElementById('form-gejala');
+    daftarGejala.forEach(gejala => {
+        const div = document.createElement('div');
+        div.className = 'question-card';
+        div.innerHTML = `
+            <label>${gejala.id}: ${gejala.tanya}</label>
+            <select id="${gejala.id}">
+                <option value="0">Tidak</option>
+                <option value="0.2">Tidak Tahu</option>
+                <option value="0.4">Sedikit Yakin</option>
+                <option value="0.6">Cukup Yakin</option>
+                <option value="0.8">Yakin</option>
+                <option value="1.0">Sangat Yakin</option>
+            </select>
+        `;
+        formContainer.appendChild(div);
+    });
+
+    // 4. Algoritma Perhitungan Certainty Factor
+    function prosesDiagnosa() {
+        const nama = document.getElementById('namaPasien').value || "Pasien";
+        let hasil = [];
+
+        const jawabanUser = {};
+        const teksJawaban = {};
+        daftarGejala.forEach(g => {
+            const selectElement = document.getElementById(g.id);
+            jawabanUser[g.id] = parseFloat(selectElement.value);
+            teksJawaban[g.id] = selectElement.options[selectElement.selectedIndex].text;
+        });
+
+        penyakitData.forEach(p => {
+            let log = `DETAIL PERHITUNGAN UNTUK ${p.nama.toUpperCase()}:\n\n`;
+            let listCF = [];
+
+            for (const [g_id, cf_pakar] of Object.entries(p.rule)) {
+                let cf_user = jawabanUser[g_id] || 0;
+                if (cf_user > 0) {
+                    let cf_he = cf_pakar * cf_user;
+                    listCF.push({ id: g_id, nilai: cf_he });
+                    log += `CF[H,E] ${g_id} = ${cf_pakar} (Pakar) * ${cf_user} (User) = ${cf_he.toFixed(4)}\n`;
+                }
+            }
+
+            let cf_combine = 0;
+            if (listCF.length > 0) {
+                if (listCF.length === 1) {
+                    cf_combine = listCF[0].nilai;
+                    log += `\nHanya 1 gejala. CF Akhir = ${cf_combine.toFixed(4)}\n`;
+                } else {
+                    log += `\nPROSES KOMBINASI CF:\n`;
+                    cf_combine = listCF[0].nilai + listCF[1].nilai * (1 - listCF[0].nilai);
+                    log += `Combine 1 (${listCF[0].id} & ${listCF[1].id}) = ${listCF[0].nilai.toFixed(4)} + ${listCF[1].nilai.toFixed(4)} * (1 - ${listCF[0].nilai.toFixed(4)}) = ${cf_combine.toFixed(4)}\n`;
+
+                    for (let i = 2; i < listCF.length; i++) {
+                        let cf_old = cf_combine;
+                        let cf_new = listCF[i].nilai;
+                        cf_combine = cf_old + cf_new * (1 - cf_old);
+                        log += `Combine ${i} (Hasil sblmnya & ${listCF[i].id}) = ${cf_old.toFixed(4)} + ${cf_new.toFixed(4)} * (1 - ${cf_old.toFixed(4)}) = ${cf_combine.toFixed(4)}\n`;
+                    }
+                }
+            } else {
+                log += `Tidak ada gejala yang relevan yang dipilih.\n`;
+            }
+
+            let persentase = cf_combine * 100;
+            log += `\nPersentase Akhir: ${persentase.toFixed(2)}%`;
+
+            hasil.push({ nama: p.nama, persen: persentase, log: log });
+        });
+
+        hasil.sort((a, b) => b.persen - a.persen);
+
+        document.getElementById('result-section').style.display = 'block';
+        document.getElementById('btnDownload').style.display = 'block'; 
+        
+        let penyakitUtama = hasil[0];
+        
+        if (penyakitUtama.persen === 0) {
+            document.getElementById('main-diagnosis').innerHTML = `<h3>Belum Dapat Didiagnosa</h3><p>Sdr/i ${nama}, Anda belum memasukkan gejala apapun.</p>`;
+            document.getElementById('other-diagnosis').innerHTML = "";
+            document.getElementById('calculation-log').innerHTML = "";
+            document.getElementById('btnDownload').style.display = 'none';
+            return;
+        }
+
+        document.getElementById('main-diagnosis').innerHTML = `
+            <h3>Diagnosis: ${penyakitUtama.nama}</h3>
+            <p>Sdr/i <strong>${nama}</strong> terindikasi mengalami <strong>${penyakitUtama.nama}</strong> dengan tingkat kepastian <strong>${penyakitUtama.persen.toFixed(2)}%</strong>.</p>
+        `;
+
+        let listHtml = '';
+        hasil.forEach(h => {
+            listHtml += `
+                <div class="progress-container">
+                    <span>${h.nama}</span>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: ${h.persen}%">${h.persen.toFixed(2)}%</div>
+                    </div>
+                </div>
+            `;
+        });
+        document.getElementById('other-diagnosis').innerHTML = listHtml;
+
+        document.getElementById('calculation-log').innerText = "=== LAMPIRAN PERHITUNGAN UNTUK LAPORAN ===\n\n" + penyakitUtama.log;
+        
+        // --- PERSIAPAN DATA UNTUK PDF ---
+        document.getElementById('pdf-patient-name').innerText = nama;
+        document.getElementById('pdf-date').innerText = new Date().toLocaleDateString('id-ID');
+        document.getElementById('pdf-main-result').innerHTML = `Penyakit Utama: <strong>${penyakitUtama.nama}</strong><br>Tingkat Kepastian: <strong>${penyakitUtama.persen.toFixed(2)}%</strong>`;
+        document.getElementById('pdf-math-log').innerText = penyakitUtama.log;
+
+        let tableBody = '';
+        daftarGejala.forEach(g => {
+            tableBody += `<tr><td>${g.id}</td><td>${g.tanya}</td><td>${teksJawaban[g.id]}</td></tr>`;
+        });
+        document.getElementById('pdf-symptom-list').innerHTML = tableBody;
+
+        document.getElementById('result-section').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // 5. Fungsi Generate PDF (Sudah Ditambahkan Timeout & Fix Scroll Bug)
+    function generatePDF() {
+        const btn = document.getElementById('btnDownload');
+        btn.innerText = "Memproses PDF... Mohon Tunggu"; // Beri feedback ke pengguna
+        
+        const element = document.getElementById('pdf-template');
+        element.style.display = 'block'; // Tampilkan elemen agar browser bisa memotretnya
+
+        // setTimeout memberi jeda 500 milidetik agar browser selesai menggambar elemen HTML-nya
+        setTimeout(() => {
+            const opt = {
+                margin:       10,
+                filename:     `Laporan_Diagnosa_${document.getElementById('namaPasien').value || 'Pasien'}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                // KUNCI PERBAIKAN: scrollY: 0 memaksa kamera memotret dari titik koordinat yang benar walau layarnya sedang di-scroll
+                html2canvas:  { scale: 2, scrollY: 0 }, 
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                element.style.display = 'none'; // Sembunyikan lagi laporannya
+                btn.innerText = "Unduh Laporan PDF"; // Kembalikan teks tombol seperti semula
+            });
+        }, 500);
+    }
+</script>
+
+</body>
+</html>
